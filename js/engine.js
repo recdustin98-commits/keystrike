@@ -240,7 +240,6 @@ export class Game {
     if (o.w[this.typed] !== c) return this.miss();
     this.typed++; if (!this.demo) this.stats.good++;
     this.beams.push({ o, life: 0.1, seat: this.me.id });
-    this.sound?.zap(this.typed);
     this.cb.onAim?.(o.id, this.typed);
     if (this.typed >= o.w.length) this.kill(o, this.me.id, true);
   }

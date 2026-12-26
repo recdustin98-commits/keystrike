@@ -2,6 +2,7 @@ import { Game } from './engine.js';
 import { setupInput } from './input.js';
 import { joinRoom } from './net.js';
 import { submitScore, loadBoard, utcDay, daySeed } from './scores.js';
+import { makePiano } from './piano.js';
 
 const $ = s => document.querySelector(s);
 const LOCAL = new URLSearchParams(location.search).has('local');
@@ -29,7 +30,10 @@ const sound = {
     const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
     s.connect(f).connect(g).connect(a.destination); s.start();
   },
-  zap(n) { this.tone(900 + n * 60, 300, 0.06, 'square', 0.025); },
+  /* Every letter key plays its own piano note, right or wrong (a wrong one also gets the miss buzz). */
+  piano: makePiano(), warmed: null,
+  warm() { const a = this.ctx(); if (a && this.warmed !== a) { this.warmed = a; this.piano.warm(a); } },
+  key(c) { const a = this.ctx(); if (a) this.piano.play(a, c); },
   boom(threat) { this.noise(0.35, 0.25, threat ? 900 : 2200); this.tone(threat ? 160 : 660, threat ? 50 : 1320, 0.2, 'triangle', 0.05); },
   hit() { this.noise(0.5, 0.4, 400); this.tone(90, 40, 0.4, 'sawtooth', 0.06); },
   miss() { this.tone(140, 110, 0.08, 'sawtooth', 0.03); },
@@ -81,9 +85,15 @@ const gameKb = () => touch && (kbPref || 'game') === 'game';            // menu 
 let session = null;           // online session
 let countT = 0;
 
+/* Both keyboards (real and on-screen) come through here. */
+function typeKey(ch) {
+  if (mode === 'play' || mode === 'count') sound.key(ch);
+  if (mode === 'play') game.press(ch);
+}
+
 const input = setupInput({
   input: $('#ki'), spacer: $('#kbspace'),
-  onChar: ch => { if (mode === 'play') game.press(ch); },
+  onChar: ch => typeKey(ch),
   onClear: () => { if (mode === 'play') game.clearTarget(); },
   isActive: () => mode === 'play' || mode === 'count',
 });
@@ -105,8 +115,7 @@ gk.addEventListener('pointerdown', e => {
     pop.classList.add('show'); clearTimeout(popT); popT = setTimeout(() => pop.classList.remove('show'), 120);
   }
   try { if (!/iPhone|iPad/.test(navigator.userAgent)) navigator.vibrate?.(6); } catch (err) {}
-  if (mode !== 'play') return;
-  if (k === 'clr') game.clearTarget(); else game.press(k);
+  if (k !== 'clr') typeKey(k); else if (mode === 'play') game.clearTarget();
 });
 
 /* ---------------- screens ---------------- */
@@ -146,7 +155,7 @@ function needName() {
 
 /* ---------------- solo ---------------- */
 function startSolo(daily) {
-  sound.ctx();
+  sound.warm();
   me.color = SEAT[0];
   const day = utcDay();
   run = { daily: !!daily, day, lvl };
@@ -296,7 +305,7 @@ function hostStart() {
 
 function startOnline(cfg) {
   if (!session) return;
-  sound.ctx();
+  sound.warm();
   session.cfg = cfg; session.ghosts = {};
   session.state.ready = false; for (const k in session.info) session.info[k] = { ...session.info[k], ready: false };
   session.crew = Object.keys(cfg.crews).find(k => cfg.crews[k].includes(me.id));
