@@ -85,9 +85,9 @@ const gameKb = () => touch && (kbPref || 'game') === 'game';            // menu 
 let session = null;           // online session
 let countT = 0;
 
-/* Both keyboards (real and on-screen) come through here. */
+/* Both keyboards (real and on-screen) come through here. Keys play their note on every screen; only play mode shoots. */
 function typeKey(ch) {
-  if (mode === 'play' || mode === 'count') sound.key(ch);
+  sound.key(ch);
   if (mode === 'play') game.press(ch);
 }
 
@@ -458,7 +458,7 @@ $('#pauseBtn').onclick = () => session ? (confirmLeave()) : pause();
 function confirmLeave() { modal(`<h2>Leave the game?</h2><button class="btn primary" data-a="stay">Keep playing</button><button class="btn" data-a="menu">Leave</button>`); }
 // Tapping the game must not move focus off the hidden typing field (Android would keep the keyboard
 // open but send the letters nowhere). Cancelling pointerdown also cancels the follow-up mousedown.
-const keepFocus = e => { if (!gameKb() && (mode === 'play' || mode === 'count') && !e.target.closest('button')) { e.preventDefault(); input.focus(); } };
+const keepFocus = e => { if (input.coarse && !gameKb() && (mode === 'play' || mode === 'count') && !e.target.closest('button')) { e.preventDefault(); input.focus(); } };
 $('#stage').addEventListener('pointerdown', keepFocus);
 $('#stage').addEventListener('mousedown', keepFocus);
 $('#stage').addEventListener('touchend', e => { if (!gameKb() && (mode === 'play' || mode === 'count') && !e.target.closest('button')) { e.preventDefault(); input.focus(); } }, { passive: false });

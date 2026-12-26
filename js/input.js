@@ -4,6 +4,15 @@ export function setupInput({ input, spacer, onChar, onClear, isActive }) {
   const coarse = matchMedia('(pointer:coarse)').matches;
   const clear = () => { input.value = ''; lastV = ''; };
 
+  // The letter a key stands for. With a Korean (or other non-Latin) keyboard layout switched on, the browser reports
+  // e.g. 'ㅂ' or 'Process' instead of 'q', so fall back to the key's position on the keyboard.
+  const letterOf = e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return null;
+    const k = e.key.toLowerCase();
+    if (/^[a-z]$/.test(k)) return k;
+    return (k === 'process' || /^[^\x00-\x7f]$/.test(k)) && /^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase() : null;
+  };
+
   // Some Android keyboards report letters through beforeinput more reliably than through the value.
   let skip = false;
   input.addEventListener('beforeinput', e => {
@@ -24,15 +33,16 @@ export function setupInput({ input, spacer, onChar, onClear, isActive }) {
   input.addEventListener('keydown', e => {
     if (e.key === 'Backspace') { e.preventDefault(); onClear(); }
     if (e.key === 'Enter') { e.preventDefault(); onClear(); }
+    if (!/^[a-z]$/i.test(e.key)) { const k = letterOf(e); if (k) onChar(k); }   // Latin letters arrive through beforeinput above
   });
   input.addEventListener('compositionend', () => setTimeout(clear, 0));
 
   // Desktop keyboards
   addEventListener('keydown', e => {
-    if (!isActive() || e.target === input || e.target.tagName === 'INPUT') return;
-    const k = e.key.toLowerCase();
-    if (/^[a-z]$/.test(k)) onChar(k);
-    else if (k === 'backspace' || k === 'enter') { e.preventDefault(); onClear(); }
+    if (e.target === input || e.target.tagName === 'INPUT') return;
+    const k = letterOf(e);
+    if (k) onChar(k);
+    else if (isActive() && (e.key === 'Backspace' || e.key === 'Enter')) { e.preventDefault(); onClear(); }
   });
 
   // Keep the play area above the on-screen keyboard:
@@ -53,7 +63,8 @@ export function setupInput({ input, spacer, onChar, onClear, isActive }) {
   if (window.visualViewport) { visualViewport.addEventListener('resize', measure); visualViewport.addEventListener('scroll', () => window.scrollTo(0, 0)); }
 
   return {
-    focus() { try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); } },
+    // A real keyboard needs no text field, and without one a Korean input method can't swallow the letters.
+    focus() { if (!coarse) { window.focus(); return; } try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); } },
     blur() { input.blur(); setPad(0); },
     clear,
     focused: () => document.activeElement === input,
